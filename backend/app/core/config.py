@@ -29,7 +29,10 @@ class Settings(BaseSettings):
     PINECONE_API_KEY: str = os.getenv("PINECONE_API_KEY", "")
     PINECONE_INDEX_NAME: str = os.getenv("PINECONE_INDEX_NAME", "enterprise-rag")
     
-    UPLOADS_DIR: str = os.getenv("UPLOADS_DIR", "./uploads")
+    UPLOADS_DIR: str = os.getenv(
+        "UPLOADS_DIR",
+        "/tmp/uploads" if os.getenv("VERCEL") else "./uploads",
+    )
 
     # Security & Firewall Settings
     RENDER_INTERNAL_SECRET: str = os.getenv("RENDER_INTERNAL_SECRET", "")

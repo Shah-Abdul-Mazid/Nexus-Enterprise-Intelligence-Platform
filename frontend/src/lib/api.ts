@@ -80,19 +80,24 @@ interface CustomRequestConfig extends InternalAxiosRequestConfig {
   _customBaseURL?: boolean;
 }
 
-// 1. Request Interceptor: inject active backend, JWT token, and internal firewall secret
+// 1. Request Interceptor: route browser requests via server-side /edge-api proxy
+// so RENDER_INTERNAL_SECRET is injected securely on the server without NEXT_PUBLIC_ exposure.
 api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   const customConfig = config as CustomRequestConfig;
-
-  if (!customConfig._customBaseURL) {
-    customConfig.baseURL = getActiveBackendUrl();
-  }
+  const targetBackend = getActiveBackend();
 
   if (typeof window !== "undefined") {
+    if (!customConfig._customBaseURL) {
+      customConfig.baseURL = "/edge-api";
+    }
+    customConfig.headers["x-nexus-target"] = targetBackend;
+
     const token = localStorage.getItem("token");
     if (token) {
       customConfig.headers.Authorization = `Bearer ${token}`;
     }
+  } else if (!customConfig._customBaseURL) {
+    customConfig.baseURL = getActiveBackendUrl();
   }
 
   const internalSecret =
@@ -131,7 +136,12 @@ api.interceptors.response.use(
 
     if (shouldFailover) {
       const targetBackend: BackendType = currentBackend === "vercel" ? "render" : "vercel";
-      const targetUrl = targetBackend === "vercel" ? getVercelBackendUrl() : getRenderBackendUrl();
+      const targetUrl =
+        typeof window !== "undefined"
+          ? "/edge-api"
+          : targetBackend === "vercel"
+            ? getVercelBackendUrl()
+            : getRenderBackendUrl();
 
       console.warn(
         `[Nexus API Failover] Current backend (${currentBackend}) failed (${error.message || error.response?.status}). Switching to ${targetBackend}...`
@@ -142,6 +152,9 @@ api.interceptors.response.use(
 
       originalRequest.baseURL = targetUrl;
       originalRequest._customBaseURL = true;
+      if (typeof window !== "undefined") {
+        originalRequest.headers["x-nexus-target"] = targetBackend;
+      }
 
       // Retry the exact request on fallback backend
       return api.request(originalRequest);
