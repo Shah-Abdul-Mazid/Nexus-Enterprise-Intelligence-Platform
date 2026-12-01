@@ -8,22 +8,41 @@ try:
 except ImportError:
     TavilyClient = None
 
-# Keywords to trigger live data agent
+# Keywords to trigger live data agent (matched with word boundaries)
 LIVE_KEYWORDS = [
     "weather", "temperature", "forecast", "rain", "humidity", "wind",
     "today", "now", "recent", "latest", "news", "current", "president", "stock", "price", "who is", "pm", "prime minister"
 ]
+KB_OVERRIDE_KEYWORDS = [
+    "uploaded", "document", "documents", "file", "files", "pdf", "excel",
+    "spreadsheet", "knowledge base", "policy document", "resume", "ingested"
+]
 
 class LiveDataAgent:
-    """Routes real-time API questions (Weather) and Web Searches (DuckDuckGo)."""
+    """Routes real-time API questions (Weather) and Web Searches (Tavily)."""
 
     def can_handle(self, query: str) -> bool:
         normalized_query = query.lower()
-        return any(keyword in normalized_query for keyword in LIVE_KEYWORDS)
+        is_weather = any(
+            re.search(rf"\b{re.escape(w)}\b", normalized_query)
+            for w in ["weather", "temperature", "forecast", "rain", "humidity", "wind"]
+        )
+        if is_weather:
+            return True
+        if any(re.search(rf"\b{re.escape(kb)}\b", normalized_query) for kb in KB_OVERRIDE_KEYWORDS):
+            return False
+        return any(
+            re.search(rf"\b{re.escape(keyword)}\b", normalized_query)
+            for keyword in LIVE_KEYWORDS
+        )
 
-    def run(self, query: str):
+    def run(self, query: str, provider: str = None):
         # 1. Check if it's a Weather Query
-        is_weather = any(w in query.lower() for w in ["weather", "temperature", "forecast", "rain", "humidity", "wind"])
+        normalized_query = query.lower()
+        is_weather = any(
+            re.search(rf"\b{re.escape(w)}\b", normalized_query)
+            for w in ["weather", "temperature", "forecast", "rain", "humidity", "wind"]
+        )
         if is_weather:
             location = self._extract_weather_location(query)
             if location:
@@ -60,7 +79,7 @@ class LiveDataAgent:
             }
         
         # Use the Generator Agent to synthesize a human-like answer from search results
-        answer, sources = self._format_search_results(query, search_results)
+        answer, sources = self._format_search_results(query, search_results, provider=provider)
         
         return {
             "answer": answer,
@@ -142,7 +161,7 @@ class LiveDataAgent:
             print(f"Search error: {e}")
             return []
 
-    def _format_search_results(self, query: str, results: list):
+    def _format_search_results(self, query: str, results: list, provider: str = None):
         from app.agents.generator import generator_agent
         
         context_blocks = []
@@ -154,15 +173,19 @@ class LiveDataAgent:
             
         context_str = "\n\n".join(context_blocks)
         
-        prompt = (
-            f"You are a helpful AI answering a user's question.\n"
-            f"Use the following real-time web search results to answer the user's query.\n"
-            f"Only use the information provided in the search results. If the answer is not in the results, say so.\n\n"
-            f"Web Search Results:\n{context_str}"
+        web_system_prompt = (
+            "You are Nexus Intelligence answering a user's question using real-time web search results. "
+            "Synthesize a clear, concise answer strictly from the provided search results. "
+            "If the search results do not contain enough information, briefly explain what was found or state that the web results did not answer it."
         )
         
         try:
-            final_answer = generator_agent.run(query, prompt)
+            final_answer = generator_agent.run(
+                query,
+                context_str,
+                provider=provider,
+                system_prompt=web_system_prompt,
+            )
         except Exception as e:
             print(f"Generator agent failed: {e}")
             final_answer = "Here is what I found on the web:\n\n" + "\n".join([f"- {res.get('body', '')}" for res in results])

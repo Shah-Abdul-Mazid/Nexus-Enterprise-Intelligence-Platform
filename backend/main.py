@@ -113,6 +113,19 @@ def custom_openapi():
             "description": "Internal firewall secret required for direct non-localhost invocations.",
         }
         openapi_schema["security"] = [{"InternalSecretHeader": []}]
+        # Operation-level security (e.g. OAuth2PasswordBearer) overrides top-level security in OpenAPI 3.x,
+        # so attach InternalSecretHeader to every operation that declares security.
+        for path_item in openapi_schema.get("paths", {}).values():
+            if not isinstance(path_item, dict):
+                continue
+            for operation in path_item.values():
+                if not isinstance(operation, dict):
+                    continue
+                op_security = operation.get("security")
+                if isinstance(op_security, list):
+                    for sec_req in op_security:
+                        if isinstance(sec_req, dict):
+                            sec_req["InternalSecretHeader"] = []
     app.openapi_schema = openapi_schema
     return app.openapi_schema
 

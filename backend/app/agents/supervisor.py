@@ -33,10 +33,35 @@ def router_node(state: GraphState):
     match = re.search(r'(?:explain|why|decision|applicant)\s*#?\s*(\d+)', query, re.IGNORECASE)
     if match:
         return {"route": "explain", "agent_logs": logs}
+    elif _is_conversational_greeting(query):
+        return {"route": "greeting", "agent_logs": logs}
     elif live_data_agent.can_handle(query):
         return {"route": "live_data", "agent_logs": logs}
     else:
         return {"route": "rag", "agent_logs": logs}
+
+
+def _is_conversational_greeting(query: str) -> bool:
+    normalized = re.sub(r"[^\w\s]", "", query.lower()).strip()
+    greetings = {
+        "hi", "hello", "hey", "hii", "good morning", "good afternoon", "good evening",
+        "what is your name", "whats your name", "who are you", "help",
+    }
+    return normalized in greetings
+
+
+def greeting_node(state: GraphState):
+    logs = state.get("agent_logs", [])
+    logs.append("Supervisor: Handled conversational greeting/identity query")
+    return {
+        "answer": (
+            "Hello! I am **Nexus Intelligence**, your enterprise multi-agent AI assistant. "
+            "You can ask me questions about your uploaded documents and scraped websites, "
+            "live weather or web updates, or loan explainability decisions."
+        ),
+        "sources": [],
+        "agent_logs": logs,
+    }
 
 def explainability_node(state: GraphState):
     query = state["query"]
@@ -93,10 +118,11 @@ def explainability_node(state: GraphState):
 
 def live_data_node(state: GraphState):
     query = state["query"]
+    provider = state.get("provider")
     logs = state.get("agent_logs", [])
     
     try:
-        live_answer = live_data_agent.run(query)
+        live_answer = live_data_agent.run(query, provider=provider)
         logs.extend(live_answer.get("agent_logs", []))
         return {
             "answer": live_answer["answer"],
@@ -149,6 +175,7 @@ def route_decision(state: GraphState):
 workflow = StateGraph(GraphState)
 
 workflow.add_node("router", router_node)
+workflow.add_node("greeting", greeting_node)
 workflow.add_node("explainability", explainability_node)
 workflow.add_node("live_data", live_data_node)
 workflow.add_node("retriever", retriever_node)
@@ -161,12 +188,14 @@ workflow.add_conditional_edges(
     "router",
     route_decision,
     {
+        "greeting": "greeting",
         "explain": "explainability",
         "live_data": "live_data",
         "rag": "retriever"
     }
 )
 
+workflow.add_edge("greeting", "compliance")
 workflow.add_edge("explainability", "compliance")
 workflow.add_edge("live_data", "compliance")
 workflow.add_edge("retriever", "generator")

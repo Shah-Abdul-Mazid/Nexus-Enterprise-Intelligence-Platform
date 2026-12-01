@@ -14,18 +14,19 @@ SYSTEM_PROMPT = (
 )
 
 class GeneratorAgent:
-    def run(self, query: str, context: str, provider: str = None):
+    def run(self, query: str, context: str, provider: str = None, system_prompt: str = None):
         selected_provider = provider or settings.LLM_PROVIDER
         print(f"Generator Agent active using {selected_provider}...")
         
         try:
-            return self._call_provider(selected_provider, query, context)
+            return self._call_provider(selected_provider, query, context, system_prompt=system_prompt)
         except Exception as e:
             print(f"Error with {selected_provider}: {e}")
             raise e
 
-    def _call_provider(self, provider: str, query: str, context: str):
-        user_content = f"{SYSTEM_PROMPT}\n\nContext:\n{context}\n\nQuestion: {query}"
+    def _call_provider(self, provider: str, query: str, context: str, system_prompt: str = None):
+        active_prompt = system_prompt or SYSTEM_PROMPT
+        user_content = f"{active_prompt}\n\nContext:\n{context}\n\nQuestion: {query}"
 
         if provider == "openai":
             url = "https://api.openai.com/v1/chat/completions"
