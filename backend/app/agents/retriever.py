@@ -44,7 +44,8 @@ class RetrieverAgent:
 
     def _get_embeddings(self, text: str, provider: str = None):
         selected_provider = provider or settings.LLM_PROVIDER
-        if selected_provider in ["openai", "grok"]:
+        # Keep Pinecone embeddings aligned with the index's 1536-dim OpenAI vectors for openai/grok/ollama
+        if selected_provider in ["openai", "grok", "ollama"]:
             url = "https://api.openai.com/v1/embeddings"
             headers = {"Authorization": f"Bearer {settings.OPENAI_API_KEY}"}
             payload = {"model": "text-embedding-3-small", "input": text}

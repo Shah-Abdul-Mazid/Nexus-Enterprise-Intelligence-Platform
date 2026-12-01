@@ -52,6 +52,24 @@ class GeneratorAgent:
             data = response.json()
             return data["choices"][0]["message"]["content"]
 
+        elif provider == "ollama":
+            base_url = settings.OLLAMA_BASE_URL.strip().rstrip("/")
+            if not base_url:
+                raise ValueError("OLLAMA_BASE_URL is not configured.")
+            url = f"{base_url}/api/chat"
+            headers = {"ngrok-skip-browser-warning": "true"}
+            if settings.OLLAMA_API_KEY:
+                headers["Authorization"] = f"Bearer {settings.OLLAMA_API_KEY.strip()}"
+            payload = {
+                "model": settings.OLLAMA_MODEL,
+                "messages": [{"role": "user", "content": user_content}],
+                "stream": False,
+            }
+            response = requests.post(url, headers=headers, json=payload, timeout=45)
+            response.raise_for_status()
+            data = response.json()
+            return data.get("message", {}).get("content") or data.get("response", "")
+
         elif provider == "bedrock":
             import json
             try:

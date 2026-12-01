@@ -87,6 +87,7 @@ export const ChatTab: React.FC<ChatTabProps> = ({
                     <option value="openai">GPT-4o (OpenAI)</option>
                     <option value="grok">Grok-2 (X.AI)</option>
                     <option value="gemini">Gemini 1.5 Flash</option>
+                    <option value="ollama">Ollama (Remote / Ngrok)</option>
                     <option value="bedrock">AWS Bedrock (Llama 3)</option>
                   </select>
                   <div className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#101218] px-2.5 py-1 text-xs text-slate-300">
