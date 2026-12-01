@@ -160,6 +160,19 @@ api.interceptors.response.use(
       return api.request(originalRequest);
     }
 
+    // Clear stale/expired JWT on 401 for protected API endpoints so UI redirects to login
+    const requestUrl = originalRequest.url || "";
+    if (
+      status === 401 &&
+      typeof window !== "undefined" &&
+      !requestUrl.includes("/api/v1/auth/")
+    ) {
+      localStorage.removeItem("token");
+      localStorage.removeItem("role");
+      localStorage.removeItem("fullName");
+      window.dispatchEvent(new Event("authchange"));
+    }
+
     return Promise.reject(error);
   }
 );

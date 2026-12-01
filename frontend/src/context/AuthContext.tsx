@@ -26,17 +26,34 @@ const serverAuthSnapshot: AuthSnapshot = {
 
 let cachedAuthSnapshot = serverAuthSnapshot;
 
+const isTokenExpired = (token: string): boolean => {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return true;
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+    const payload = JSON.parse(atob(padded)) as { exp?: number };
+    if (typeof payload.exp === "number") {
+      return Date.now() >= payload.exp * 1000;
+    }
+    return false;
+  } catch {
+    return true;
+  }
+};
+
 const getAuthSnapshot = (): AuthSnapshot => {
   if (typeof window === "undefined") {
     return serverAuthSnapshot;
   }
 
   const token = localStorage.getItem("token");
+  const validToken = Boolean(token && !isTokenExpired(token));
   const nextSnapshot = {
     authHydrated: true,
-    isAuthenticated: Boolean(token),
-    userRole: localStorage.getItem("role"),
-    userFullName: localStorage.getItem("fullName"),
+    isAuthenticated: validToken,
+    userRole: validToken ? localStorage.getItem("role") : null,
+    userFullName: validToken ? localStorage.getItem("fullName") : null,
   };
 
   if (

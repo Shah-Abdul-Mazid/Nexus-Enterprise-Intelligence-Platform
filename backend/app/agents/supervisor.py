@@ -45,6 +45,7 @@ def _is_conversational_greeting(query: str) -> bool:
     normalized = re.sub(r"[^\w\s]", "", query.lower()).strip()
     greetings = {
         "hi", "hello", "hey", "hii", "good morning", "good afternoon", "good evening",
+        "how are you", "how are you doing", "how r u",
         "what is your name", "whats your name", "who are you", "help",
     }
     return normalized in greetings
