@@ -36,6 +36,7 @@ export const SignatureWatermark: React.FC<SignatureWatermarkProps> = ({
         <Image
           src={asset}
           alt="Nexus Intelligence Verified Signature"
+          unoptimized
           draggable={false}
           className="h-10 w-auto object-contain drop-shadow"
         />
@@ -51,6 +52,7 @@ export const SignatureWatermark: React.FC<SignatureWatermarkProps> = ({
       <Image
         src={asset}
         alt="Nexus Intelligence Verified Signature"
+        unoptimized
         draggable={false}
         className="pointer-events-none h-7 w-auto object-contain opacity-90"
       />

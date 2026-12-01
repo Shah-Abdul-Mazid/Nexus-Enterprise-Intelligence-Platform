@@ -117,6 +117,12 @@ def _perform_scrape(url: str):
         )
 
     soup = BeautifulSoup(response.content, 'html.parser')
+    meta_parts = []
+    for meta in soup.find_all("meta"):
+        name = (meta.get("name") or meta.get("property") or "").lower()
+        if name in ("description", "og:title", "og:description") and meta.get("content"):
+            meta_parts.append(meta.get("content").strip())
+
     for tag in soup(["script", "style", "nav", "footer", "header", "noscript", "svg", "iframe"]):
         tag.decompose()
 
@@ -127,6 +133,27 @@ def _perform_scrape(url: str):
         for tag in soup(["script", "style"]):
             tag.decompose()
         text = soup.get_text(separator=' ', strip=True)
+
+    # Check body text length (excluding <title>) to detect client-rendered SPAs (React/Vite/Next)
+    body_tag = soup.body
+    body_text = body_tag.get_text(separator=' ', strip=True) if body_tag else ""
+    if len(body_text) < 200:
+        try:
+            jina_resp = requests.get(
+                f"https://r.jina.ai/{url}",
+                headers={"Accept": "text/plain", "User-Agent": headers["User-Agent"]},
+                timeout=25,
+            )
+            if jina_resp.status_code == 200 and len(jina_resp.text.strip()) > len(text):
+                # Convert markdown links [label](url) -> label (url) so URLs/emails/phones stay readable
+                rendered = re.sub(r'\[([^\]]+)\]\(([^)]+)\)', r'\1 (\2)', jina_resp.text)
+                rendered = re.sub(r'!\[[^\]]*\]\([^)]+\)', '', rendered)
+                text = rendered
+        except Exception as jina_err:
+            print(f"SPA fallback reader failed for {url}: {jina_err}")
+
+    if meta_parts and len(text) < 500:
+        text = " ".join(meta_parts) + "\n" + text
 
     text = re.sub(r'\s+', ' ', text).strip()
     if not text:
@@ -154,5 +181,9 @@ def _perform_scrape(url: str):
         })
 
     if vectors:
+        try:
+            vector_store.index.delete(filter={"source": {"$eq": url}})
+        except Exception:
+            pass
         vector_store.index.upsert(vectors=vectors)
     return len(chunks)

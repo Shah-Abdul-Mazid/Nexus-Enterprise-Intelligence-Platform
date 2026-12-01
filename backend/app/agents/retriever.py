@@ -32,9 +32,15 @@ class RetrieverAgent:
         # 2. Search Main Index
         results = self.index.query(vector=query_vec, top_k=8, include_metadata=True)
         
-        context = memory_context + "\n\n".join(
-            [m["metadata"].get("text", "") for m in results["matches"]]
-        )
+        context_chunks = []
+        for m in results["matches"]:
+            md = m.get("metadata", {})
+            chunk_text = md.get("text", "").strip()
+            src = md.get("source", "unknown")
+            if chunk_text:
+                context_chunks.append(f"[Source: {src}]\n{chunk_text}")
+
+        context = memory_context + "\n\n".join(context_chunks)
         sources = list(set([
             m["metadata"].get("source", "unknown") for m in results["matches"]
         ]))
