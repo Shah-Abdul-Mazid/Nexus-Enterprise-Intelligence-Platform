@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Database,
+  History,
   MessageSquare,
   ShieldCheck,
 } from "lucide-react";
@@ -56,6 +57,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 description="Controls, agents, risk signals"
                 active={activeTab === "analytics"}
                 onClick={() => setActiveTab("analytics")}
+              />
+              <NavItem
+                icon={<History size={18} />}
+                label="Change Log"
+                description="Admin deployment & fix history"
+                active={activeTab === "changelog"}
+                onClick={() => setActiveTab("changelog")}
               />
             </>
           )}

@@ -23,4 +23,4 @@ export interface AuthSnapshot {
   userFullName: string | null;
 }
 
-export type ActiveTab = "chat" | "docs" | "analytics";
+export type ActiveTab = "chat" | "docs" | "analytics" | "changelog";

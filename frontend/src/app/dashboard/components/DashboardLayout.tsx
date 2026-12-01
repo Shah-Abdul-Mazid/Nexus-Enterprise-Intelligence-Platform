@@ -4,7 +4,7 @@ import React from "react";
 import { Sidebar } from "./Sidebar";
 import { ActiveTab, AuthSnapshot } from "@/types";
 import { getActiveBackend, getActiveBackendName } from "@/lib/api";
-import { Database, MessageSquare, ShieldCheck, Clock } from "lucide-react";
+import { Database, MessageSquare, ShieldCheck, Clock, History } from "lucide-react";
 import { getBrowserTimeZone } from "@/lib/dateTime";
 import { SignatureWatermark } from "@/components/ui/SignatureWatermark";
 
@@ -162,6 +162,12 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                 label="Control"
                 active={activeTab === "analytics"}
                 onClick={() => setActiveTab("analytics")}
+              />
+              <MobileNav
+                icon={<History size={20} />}
+                label="Logs"
+                active={activeTab === "changelog"}
+                onClick={() => setActiveTab("changelog")}
               />
             </>
           )}

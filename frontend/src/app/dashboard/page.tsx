@@ -9,6 +9,7 @@ import { DashboardLayout } from "./components/DashboardLayout";
 import { ChatTab } from "./components/ChatTab";
 import { DocsTab } from "./components/DocsTab";
 import { AnalyticsTab } from "./components/AnalyticsTab";
+import { ChangeLogTab } from "./components/ChangeLogTab";
 import { Loader } from "@/components/ui/Loader";
 import { ActiveTab } from "@/types";
 
@@ -76,6 +77,9 @@ export default function DashboardPage() {
       )}
       {effectiveTab === "analytics" && auth.userRole === "admin" && (
         <AnalyticsTab />
+      )}
+      {effectiveTab === "changelog" && auth.userRole === "admin" && (
+        <ChangeLogTab />
       )}
     </DashboardLayout>
   );

@@ -70,3 +70,7 @@ Chronological record of all changes implemented, verified, and pushed to `origin
 ### 10. `fa24c6b` → `7d3425b` → `d5a7a3b` — Dynamic Sitemap with Content Negotiation (`23:42:24` – `23:51:43 +0600`)
 - **Files:** `frontend/src/app/sitemap.xml/route.ts`, `frontend/src/proxy.ts`
 - **Changes:** Implemented `/sitemap.xml` serving a dark-themed HTML view with clickable developer/URL links for browsers (`Accept: text/html`) and pure Sitemaps 0.9 XML for search crawlers / `?format=xml`, excluding private `/dashboard`, `/api/*`, and `/edge-api/*` routes (and removed `robots.txt` and XSLT due to browser XSLT deprecation).
+
+### 11. Admin-Only Change Log UI & Nexogs Index Reset
+- **Files:** `frontend/src/data/changesLog.ts`, `frontend/src/app/dashboard/components/{ChangeLogTab,Sidebar,DashboardLayout}.tsx`, `frontend/src/app/dashboard/page.tsx`, `frontend/src/types/index.ts`
+- **Changes:** Removed indexed `nexogs.com` vectors from Pinecone and MongoDB `documents` (`3` records deleted) for live presentation re-indexing, and added the admin-only **Change Log** tab (`userRole === "admin"`) with category filtering and search.
