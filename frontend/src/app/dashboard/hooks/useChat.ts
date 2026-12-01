@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import axios from "axios";
 import { Message } from "@/types";
 import { api } from "@/lib/api";
 
@@ -65,11 +66,15 @@ export const useChat = () => {
       setMessages((prev) => [...prev, botMessage]);
     } catch (error) {
       console.error("Chat error:", error);
+      const detail =
+        axios.isAxiosError(error) && error.response?.data?.detail
+          ? String(error.response.data.detail)
+          : "I could not reach the AI engine. Please confirm the backend service is reachable.";
       setMessages((prev) => [
         ...prev,
         {
           role: "assistant",
-          content: "I could not reach the AI engine. Please confirm the FastAPI backend is running on port 8000.",
+          content: detail,
           created_at: new Date().toISOString(),
         },
       ]);

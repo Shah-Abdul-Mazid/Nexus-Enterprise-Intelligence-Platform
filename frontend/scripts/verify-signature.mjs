@@ -6,7 +6,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const frontendRoot = path.resolve(__dirname, "..");
 
 const requiredAssets = [
+  path.join(frontendRoot, "src", "assets", "signatures", "myphotosign_292447_w.png"),
   path.join(frontendRoot, "src", "assets", "signatures", "myphotosign_292447_b.png"),
+  path.join(frontendRoot, "public", "signatures", "myphotosign_292447_w.png"),
   path.join(frontendRoot, "public", "signatures", "myphotosign_292447_b.png"),
 ];
 
