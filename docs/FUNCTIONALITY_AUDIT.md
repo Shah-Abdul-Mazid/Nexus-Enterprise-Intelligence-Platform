@@ -73,8 +73,8 @@
 - **Feature / Module:** AWS Bedrock LLM Provider & `.xlsx`/`.xls` Ingestion
 - **File Path(s):** `backend/requirements.txt`, `backend/app/agents/generator.py` (line 55), `backend/app/api/v1/endpoints/upload.py` (line 21)
 - **Observed Symptom:** Selecting `AWS Bedrock (Llama 3)` in the chat provider dropdown or uploading an `.xlsx`/`.xls` file fails at runtime with `ModuleNotFoundError` / `ImportError`.
-- **Root Cause Analysis:** `generator.py` imports `boto3` and `upload.py` calls `pd.read_excel(...)` (which requires `openpyxl` / `xlrd`), but neither `boto3` nor `openpyxl` is listed in `backend/requirements.txt`.
-- **Recommended Fix:** Add `boto3>=1.35.0` and `openpyxl>=3.1.0` to `backend/requirements.txt` (or guard the Bedrock option in the UI if AWS credentials are not configured).
+- **Root Cause Analysis:** `generator.py` imports `boto3` and `upload.py` calls `pd.read_excel(...)` (which requires `openpyxl` / `xlrd`), but neither `boto3` nor `openpyxl` is listed in `backend/requirements.txt`. Note: bundling `boto3` (+`botocore`) exceeds Vercel's 500 MB Python Lambda limit (`507.66 MB`).
+- **Recommended Fix:** Add `openpyxl>=3.1.0` to `backend/requirements.txt`, keep `boto3` optional so Vercel stays under 500 MB, and raise a clear `RuntimeError` when `bedrock` is selected without `boto3` installed.
 
 ---
 

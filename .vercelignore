@@ -17,3 +17,6 @@ uploads/*
 backend/scripts/
 backend/test_*.py
 backup_signatures/
+docs/
+.agents/
+brain/

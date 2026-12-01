@@ -52,8 +52,14 @@ class GeneratorAgent:
             return data["choices"][0]["message"]["content"]
 
         elif provider == "bedrock":
-            import boto3
             import json
+            try:
+                import boto3
+            except ImportError as exc:
+                raise RuntimeError(
+                    "AWS Bedrock requires the optional 'boto3' package, which is excluded from "
+                    "Vercel serverless deployments to stay under the 500 MB bundle limit."
+                ) from exc
             client = boto3.client("bedrock-runtime", region_name="us-east-1")
             model_id = "meta.llama3-70b-instruct-v1:0"
             payload = {
