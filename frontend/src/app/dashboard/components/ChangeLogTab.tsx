@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { CHANGES_LOG, ChangeLogEntry } from "@/data/changesLog";
+import { CHANGES_LOG, ChangeLogEntry } from "@/lib/changesLog";
 import { Clock, FileCode2, GitCommit, History, Search } from "lucide-react";
 
 const CATEGORY_COLORS: Record<ChangeLogEntry["category"], string> = {
