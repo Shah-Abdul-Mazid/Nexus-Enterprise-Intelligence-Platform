@@ -18,5 +18,6 @@ backend/scripts/
 backend/test_*.py
 backup_signatures/
 docs/
+logs/
 .agents/
 brain/
