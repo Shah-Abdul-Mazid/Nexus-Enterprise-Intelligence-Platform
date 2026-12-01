@@ -35,6 +35,8 @@ class BackendFirewallMiddleware(BaseHTTPMiddleware):
             "/health",
             "/healthz",
             "/docs",
+            "/docs/",
+            "/docs/oauth2-redirect",
             "/openapi.json",
             "/redoc",
             "/favicon.ico",

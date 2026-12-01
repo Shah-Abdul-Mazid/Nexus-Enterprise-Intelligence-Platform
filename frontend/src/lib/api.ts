@@ -114,19 +114,22 @@ api.interceptors.response.use(
       return Promise.reject(error);
     }
 
+    const currentBackend = getActiveBackend();
+    const status = error.response?.status;
     const isNetworkError = !error.response;
     const isServerError =
-      error.response && [502, 503, 504].includes(error.response.status);
+      status !== undefined && [500, 502, 503, 504].includes(status);
+    const isRenderRejected =
+      currentBackend === "render" && status !== undefined && [403, 404].includes(status);
     const isTimeout =
       error.code === "ECONNABORTED" ||
       (error.message && error.message.toLowerCase().includes("timeout"));
 
     const shouldFailover =
-      (isNetworkError || isServerError || isTimeout) &&
+      (isNetworkError || isServerError || isRenderRejected || isTimeout) &&
       !originalRequest._retryWithFallback;
 
     if (shouldFailover) {
-      const currentBackend = getActiveBackend();
       const targetBackend: BackendType = currentBackend === "vercel" ? "render" : "vercel";
       const targetUrl = targetBackend === "vercel" ? getVercelBackendUrl() : getRenderBackendUrl();
 
