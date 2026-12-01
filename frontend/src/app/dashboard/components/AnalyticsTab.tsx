@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Zap,
 } from "lucide-react";
+import { SignatureWatermark } from "@/components/ui/SignatureWatermark";
 
 const complianceSignals = [
   { label: "PII redaction (Email, Phone, SSN)", value: "Active", tone: "text-emerald-300" },
@@ -26,16 +27,19 @@ const complianceSignals = [
 export const AnalyticsTab: React.FC = () => {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <div>
-        <p className="mb-2 flex items-center gap-2 text-xs font-medium text-amber-200">
-          <ShieldAlert size={15} />
-          Governance and reliability
-        </p>
-        <h2 className="text-3xl font-semibold">Compliance Command Center</h2>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
-          This view explains the enterprise thinking behind the system: retrieval confidence, traceability,
-          redaction, and controls that matter to real organizations.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="mb-2 flex items-center gap-2 text-xs font-medium text-amber-200">
+            <ShieldAlert size={15} />
+            Governance and reliability
+          </p>
+          <h2 className="text-3xl font-semibold">Compliance Command Center</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
+            This view explains the enterprise thinking behind the system: retrieval confidence, traceability,
+            redaction, and controls that matter to real organizations.
+          </p>
+        </div>
+        <SignatureWatermark variant="inline" />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">

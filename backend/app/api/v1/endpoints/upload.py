@@ -1,12 +1,15 @@
 import os
+from datetime import datetime, timezone
 
 import pandas as pd
 from app.agents.retriever import retriever_agent
 from app.api.v1.endpoints.auth import get_current_user
 from app.core.config import settings
+from app.db.database import get_db
 from app.db.models import User
 from app.db.pinecone import vector_store
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from pymongo.database import Database
 
 router = APIRouter()
 
@@ -58,7 +61,9 @@ def table_to_records(file_path: str, filename: str):
 
 @router.post("/upload")
 async def upload_document(
-    file: UploadFile = File(...), current_user: User = Depends(get_current_user)
+    file: UploadFile = File(...),
+    db: Database = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     # Sanitize filename to prevent path traversal
     safe_filename = os.path.basename(file.filename or "upload.bin")
@@ -124,6 +129,20 @@ async def upload_document(
         if vectors:
             vector_store.index.upsert(vectors=vectors)
 
+        db["documents"].update_one(
+            {"source": safe_filename},
+            {
+                "$set": {
+                    "source": safe_filename,
+                    "type": "table" if filename_lower.endswith((".xlsx", ".xls", ".csv")) else ext.lstrip("."),
+                    "chunks": len(vectors),
+                    "uploaded_by": current_user.email,
+                    "updated_at": datetime.now(timezone.utc),
+                }
+            },
+            upsert=True,
+        )
+
         return {
             "filename": safe_filename,
             "status": "indexed",
@@ -137,3 +156,35 @@ async def upload_document(
     finally:
         if os.path.exists(file_path):
             os.remove(file_path)
+
+
+@router.get("/documents")
+async def list_documents(
+    db: Database = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    docs = list(
+        db["documents"]
+        .find({}, {"_id": 0, "source": 1, "type": 1, "chunks": 1, "updated_at": 1})
+        .sort("updated_at", -1)
+    )
+    return {"documents": docs}
+
+
+@router.delete("/documents")
+async def delete_document(
+    source: str = Query(..., min_length=1),
+    db: Database = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        vector_store.index.delete(filter={"source": {"$eq": source}})
+    except Exception:
+        pass
+
+    result = db["documents"].delete_many({"source": source})
+    return {
+        "status": "deleted",
+        "source": source,
+        "deleted_records": result.deleted_count,
+    }

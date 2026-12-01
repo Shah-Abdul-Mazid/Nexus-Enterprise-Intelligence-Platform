@@ -91,7 +91,10 @@ async def chat_endpoint(
 
 
 @router.post("/feedback")
-async def feedback_endpoint(request: FeedbackRequest):
+async def feedback_endpoint(
+    request: FeedbackRequest,
+    current_user: User = Depends(get_current_user),
+):
     try:
         if request.is_positive:
             feedback_service.save_positive_feedback(request.query, request.answer)

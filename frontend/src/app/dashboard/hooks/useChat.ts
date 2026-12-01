@@ -14,6 +14,7 @@ export const useChat = () => {
     },
   ]);
   const [input, setInput] = useState("");
+  const [chatId, setChatId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [selectedProvider, setSelectedProvider] = useState("openai");
   const [selectedTimezone, setSelectedTimezone] = useState("auto");
@@ -40,9 +41,14 @@ export const useChat = () => {
     try {
       const response = await api.post("/api/v1/chat", {
         message: trimmedInput,
+        chat_id: chatId || undefined,
         provider: selectedProvider,
         timezone: selectedTimezone,
       });
+
+      if (response.data.chat_id) {
+        setChatId(response.data.chat_id);
+      }
 
       const botMessage: Message = {
         role: "assistant",

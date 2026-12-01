@@ -21,6 +21,7 @@ interface DocsTabProps {
   documentStats: { pdfs: number; tables: number; websites: number; total: number };
   handleFileUpload: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
   handleUrlScrape: () => Promise<void>;
+  handleDeleteSource: (source: string) => Promise<void>;
 }
 
 export const DocsTab: React.FC<DocsTabProps> = ({
@@ -32,6 +33,7 @@ export const DocsTab: React.FC<DocsTabProps> = ({
   documentStats,
   handleFileUpload,
   handleUrlScrape,
+  handleDeleteSource,
 }) => {
   return (
     <div className="mx-auto max-w-6xl space-y-6 pb-20 md:pb-0">
@@ -97,7 +99,11 @@ export const DocsTab: React.FC<DocsTabProps> = ({
                   </span>
                 </td>
                 <td className="px-6 py-4">
-                  <button className="rounded-md p-2 text-slate-500 hover:bg-rose-400/10 hover:text-rose-300" aria-label="Delete source">
+                  <button
+                    onClick={() => handleDeleteSource(file)}
+                    className="rounded-md p-2 text-slate-500 hover:bg-rose-400/10 hover:text-rose-300"
+                    aria-label="Delete source"
+                  >
                     <Trash2 size={16} />
                   </button>
                 </td>

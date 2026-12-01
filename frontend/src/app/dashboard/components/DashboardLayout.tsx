@@ -6,6 +6,7 @@ import { ActiveTab, AuthSnapshot } from "@/types";
 import { getActiveBackend, getActiveBackendName } from "@/lib/api";
 import { Database, MessageSquare, ShieldCheck, Clock } from "lucide-react";
 import { getBrowserTimeZone } from "@/lib/dateTime";
+import { SignatureWatermark } from "@/components/ui/SignatureWatermark";
 
 interface DashboardLayoutProps {
   auth: AuthSnapshot;
@@ -22,8 +23,10 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   setActiveTab,
   children,
 }) => {
-  const [currentTime, setCurrentTime] = React.useState<string>("");
-  const [userTz, setUserTz] = React.useState<string>("");
+  const [clockState, setClockState] = React.useState<{
+    currentTime: string;
+    userTz: string;
+  }>({ currentTime: "", userTz: "" });
   const [backendStatus, setBackendStatus] = React.useState(() => ({
     name: getActiveBackendName(),
     isFailover: getActiveBackend() === "vercel",
@@ -42,7 +45,6 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
   React.useEffect(() => {
     const tz = getBrowserTimeZone();
-    setUserTz(tz);
 
     const updateTime = () => {
       const now = new Date();
@@ -57,15 +59,18 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
           second: "2-digit",
           hour12: true,
         }).format(now);
-        setCurrentTime(formatted);
+        setClockState({ currentTime: formatted, userTz: tz });
       } catch {
-        setCurrentTime(now.toLocaleTimeString());
+        setClockState({ currentTime: now.toLocaleTimeString(), userTz: tz });
       }
     };
 
-    updateTime();
+    const initialTimer = setTimeout(updateTime, 0);
     const interval = setInterval(updateTime, 1000);
-    return () => clearInterval(interval);
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(interval);
+    };
   }, []);
 
   return (
@@ -103,12 +108,12 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
           </div>
 
           {/* Live Location Date & Time Badge */}
-          {currentTime && (
+          {clockState.currentTime && (
             <div className="hidden md:flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs text-slate-300">
               <Clock size={13} className="text-sky-400" />
-              <span>{currentTime}</span>
+              <span>{clockState.currentTime}</span>
               <span className="rounded bg-sky-400/10 px-1.5 py-0.5 text-[10px] font-medium text-sky-200">
-                {userTz}
+                {clockState.userTz}
               </span>
             </div>
           )}
@@ -134,6 +139,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
         <div className="flex-1 overflow-y-auto p-4 md:p-7">
           {children}
         </div>
+        <SignatureWatermark variant="overlay" />
 
         {/* Mobile Navigation */}
         <div className="flex shrink-0 justify-around border-t border-white/10 bg-[#101218] p-2 md:hidden">

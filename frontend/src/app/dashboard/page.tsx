@@ -26,12 +26,9 @@ export default function DashboardPage() {
     }
   }, [auth.authHydrated, auth.isAuthenticated, router]);
 
-  // Restrict non-admin users to only the 'chat' tab
-  useEffect(() => {
-    if (auth.isAuthenticated && auth.userRole !== "admin" && activeTab !== "chat") {
-      setActiveTab("chat");
-    }
-  }, [auth.isAuthenticated, auth.userRole, activeTab]);
+  // Restrict non-admin users to only the 'chat' tab without calling setState in an effect
+  const effectiveTab: ActiveTab =
+    auth.isAuthenticated && auth.userRole !== "admin" ? "chat" : activeTab;
 
   if (!auth.authHydrated) {
     return <Loader />;
@@ -45,10 +42,10 @@ export default function DashboardPage() {
     <DashboardLayout
       auth={auth}
       logout={logout}
-      activeTab={activeTab}
+      activeTab={effectiveTab}
       setActiveTab={setActiveTab}
     >
-      {activeTab === "chat" && (
+      {effectiveTab === "chat" && (
         <ChatTab
           messages={chat.messages}
           input={chat.input}
@@ -64,7 +61,7 @@ export default function DashboardPage() {
           totalDocs={docs.documentStats.total}
         />
       )}
-      {activeTab === "docs" && auth.userRole === "admin" && (
+      {effectiveTab === "docs" && auth.userRole === "admin" && (
         <DocsTab
           files={docs.files}
           isUploading={docs.isUploading}
@@ -74,9 +71,10 @@ export default function DashboardPage() {
           documentStats={docs.documentStats}
           handleFileUpload={docs.handleFileUpload}
           handleUrlScrape={docs.handleUrlScrape}
+          handleDeleteSource={docs.handleDeleteSource}
         />
       )}
-      {activeTab === "analytics" && auth.userRole === "admin" && (
+      {effectiveTab === "analytics" && auth.userRole === "admin" && (
         <AnalyticsTab />
       )}
     </DashboardLayout>

@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "verify:signature": "node scripts/verify-signature.mjs",
+    "prebuild": "npm run verify:signature",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"

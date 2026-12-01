@@ -4,7 +4,9 @@ import React, { useState, useEffect } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "next/navigation";
 import { Activity, Cpu, Database, LockKeyhole, Sparkles, CheckCircle2 } from "lucide-react";
+import axios from "axios";
 import { api } from "@/lib/api";
+import { SignatureWatermark } from "@/components/ui/SignatureWatermark";
 
 interface AuthFormProps {
   mode: "login" | "register";
@@ -58,19 +60,28 @@ export default function AuthForm({ mode }: AuthFormProps) {
           router.push("/auth/login");
         }, 1500);
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Auth error:", error);
+      const axiosDetail = axios.isAxiosError(error)
+        ? error.response?.data?.detail
+        : undefined;
+      const axiosStatus = axios.isAxiosError(error)
+        ? error.response?.status
+        : undefined;
+
       if (mode === "login") {
-        if (error.response?.data?.detail) {
-          setLoginError(String(error.response.data.detail));
-        } else if (error.response?.status === 401) {
+        if (axiosDetail) {
+          setLoginError(String(axiosDetail));
+        } else if (axiosStatus === 401) {
           setLoginError("Incorrect username or password. Please verify your credentials.");
+        } else if (error instanceof Error && error.message) {
+          setLoginError(error.message);
         } else {
-          setLoginError(error.message || "Login failed. Please verify your credentials.");
+          setLoginError("Login failed. Please verify your credentials.");
         }
       } else {
-        if (error.response?.data?.detail) {
-          setLoginError(String(error.response.data.detail));
+        if (axiosDetail) {
+          setLoginError(String(axiosDetail));
         } else {
           setLoginError("Could not complete registration. Please try again.");
         }
@@ -133,9 +144,12 @@ export default function AuthForm({ mode }: AuthFormProps) {
             </div>
           </div>
 
-          <p className="text-xs text-slate-500">
-            Built for MGI interview demo readiness.
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <p className="text-xs text-slate-500">
+              Built for MGI interview demo readiness.
+            </p>
+            <SignatureWatermark variant="inline" />
+          </div>
         </section>
 
         <section className="flex items-center justify-center p-6">

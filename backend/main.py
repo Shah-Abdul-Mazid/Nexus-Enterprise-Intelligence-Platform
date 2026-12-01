@@ -6,6 +6,7 @@ from app.core.config import settings
 from app.db.database import init_db
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.openapi.utils import get_openapi
 from security.firewall import BackendFirewallMiddleware
 
 # ─── Application ──────────────────────────────────────────────────────────────
@@ -93,6 +94,32 @@ async def root():
 
 
 # ─── Entry Point ───────────────────────────────────────────────────────────────
+def custom_openapi():
+    if app.openapi_schema:
+        return app.openapi_schema
+    openapi_schema = get_openapi(
+        title=app.title,
+        version=app.version,
+        description=app.description,
+        routes=app.routes,
+    )
+    if INTERNAL_SECRET:
+        components = openapi_schema.setdefault("components", {})
+        security_schemes = components.setdefault("securitySchemes", {})
+        security_schemes["InternalSecretHeader"] = {
+            "type": "apiKey",
+            "in": "header",
+            "name": "X-Internal-Secret",
+            "description": "Internal firewall secret required for direct non-localhost invocations.",
+        }
+        openapi_schema["security"] = [{"InternalSecretHeader": []}]
+    app.openapi_schema = openapi_schema
+    return app.openapi_schema
+
+
+app.openapi = custom_openapi
+
+
 if __name__ == "__main__":
     print(f"Starting {settings.PROJECT_NAME}...")
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)

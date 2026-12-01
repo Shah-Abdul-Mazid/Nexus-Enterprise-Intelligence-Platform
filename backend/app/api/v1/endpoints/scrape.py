@@ -1,14 +1,16 @@
+from datetime import datetime, timezone
 import ipaddress
 import socket
 from urllib.parse import urlparse
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
+from pymongo.database import Database
 from app.agents.retriever import retriever_agent
+from app.db.database import get_db
 from app.db.pinecone import vector_store
 import requests
 from bs4 import BeautifulSoup
 from app.api.v1.endpoints.auth import get_current_user
-from fastapi import Depends
 from app.db.models import User
 
 router = APIRouter()
@@ -40,6 +42,7 @@ class BulkScrapeRequest(BaseModel):
 @router.post("/scrape")
 async def scrape_website(
     request: ScrapeRequest,
+    db: Database = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     target_url = request.url.strip()
@@ -49,6 +52,19 @@ async def scrape_website(
     validate_safe_url(target_url)
     try:
         chunks_count = _perform_scrape(target_url)
+        db["documents"].update_one(
+            {"source": target_url},
+            {
+                "$set": {
+                    "source": target_url,
+                    "type": "web",
+                    "chunks": chunks_count,
+                    "uploaded_by": current_user.email,
+                    "updated_at": datetime.now(timezone.utc),
+                }
+            },
+            upsert=True,
+        )
         return {"status": "success", "url": target_url, "chunks": chunks_count}
     except HTTPException:
         raise

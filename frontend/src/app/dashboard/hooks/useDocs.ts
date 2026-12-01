@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { api } from "@/lib/api";
 import axios from "axios";
 
@@ -9,6 +9,23 @@ export const useDocs = () => {
   const [isUploading, setIsUploading] = useState(false);
   const [scrapeUrl, setScrapeUrl] = useState("");
   const [isScraping, setIsScraping] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .get("/api/v1/documents")
+      .then((res) => {
+        if (!active) return;
+        const docs = Array.isArray(res.data?.documents) ? res.data.documents : [];
+        setFiles(docs.map((d: { source: string }) => d.source).filter(Boolean));
+      })
+      .catch(() => {
+        // Keep empty list if unauthenticated or backend unavailable
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const documentStats = useMemo(() => {
     const pdfs = files.filter((file) =>
@@ -67,6 +84,20 @@ export const useDocs = () => {
     }
   };
 
+  const handleDeleteSource = async (source: string) => {
+    try {
+      await api.delete("/api/v1/documents", { params: { source } });
+      setFiles((prev) => prev.filter((f) => f !== source));
+    } catch (error) {
+      console.error("Delete error:", error);
+      const detail =
+        axios.isAxiosError(error) && error.response?.data?.detail
+          ? error.response.data.detail
+          : "Failed to delete document.";
+      alert(`Delete Failed: ${detail}`);
+    }
+  };
+
   return {
     files,
     setFiles,
@@ -77,5 +108,6 @@ export const useDocs = () => {
     documentStats,
     handleFileUpload,
     handleUrlScrape,
+    handleDeleteSource,
   };
 };
