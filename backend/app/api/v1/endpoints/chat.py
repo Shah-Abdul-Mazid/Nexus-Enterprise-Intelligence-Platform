@@ -3,6 +3,7 @@ from pydantic import BaseModel
 from pymongo.database import Database
 from bson import ObjectId
 import json
+import logging
 
 from app.services.rag_service import rag_service
 from app.api.v1.endpoints.auth import get_current_user
@@ -10,6 +11,7 @@ from app.db.database import get_db
 from app.db.models import User, Chat, Message
 from app.services.feedback_service import feedback_service
 
+logger = logging.getLogger("nexus.chat")
 router = APIRouter()
 
 
@@ -41,6 +43,8 @@ async def chat_endpoint(
 
         # 1. Get or Create Chat Session
         if request.chat_id:
+            if not ObjectId.is_valid(request.chat_id):
+                raise HTTPException(status_code=400, detail="Invalid chat_id format.")
             raw_chat = db["chats"].find_one({
                 "_id": ObjectId(request.chat_id),
                 "user_id": current_user.id,
@@ -84,10 +88,11 @@ async def chat_endpoint(
         response["timezone"] = client_tz
         return response
 
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail=str(e))
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("[Chat] Failed to process chat request")
+        raise HTTPException(status_code=500, detail="Failed to process chat request.")
 
 
 @router.post("/feedback")
@@ -99,5 +104,6 @@ async def feedback_endpoint(
         if request.is_positive:
             feedback_service.save_positive_feedback(request.query, request.answer)
         return {"status": "success", "message": "Feedback recorded"}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception:
+        logger.exception("[Chat] Failed to record feedback")
+        raise HTTPException(status_code=500, detail="Failed to record feedback.")

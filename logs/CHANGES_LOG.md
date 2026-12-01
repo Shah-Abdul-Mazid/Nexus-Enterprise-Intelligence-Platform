@@ -71,6 +71,10 @@ Chronological record of all changes implemented, verified, and pushed to `origin
 - **Files:** `frontend/src/app/sitemap.xml/route.ts`, `frontend/src/proxy.ts`
 - **Changes:** Implemented `/sitemap.xml` serving a dark-themed HTML view with clickable developer/URL links for browsers (`Accept: text/html`) and pure Sitemaps 0.9 XML for search crawlers / `?format=xml`, excluding private `/dashboard`, `/api/*`, and `/edge-api/*` routes (and removed `robots.txt` and XSLT due to browser XSLT deprecation).
 
-### 11. Admin-Only Change Log UI & Nexogs Index Reset
-- **Files:** `frontend/src/data/changesLog.ts`, `frontend/src/app/dashboard/components/{ChangeLogTab,Sidebar,DashboardLayout}.tsx`, `frontend/src/app/dashboard/page.tsx`, `frontend/src/types/index.ts`
+### 11. `1d5d290` & `4075d10` — Admin-Only Change Log UI & Nexogs Index Reset (`00:00:45` – `00:03:50 +0600`)
+- **Files:** `frontend/src/lib/changesLog.ts`, `frontend/src/app/dashboard/components/{ChangeLogTab,Sidebar,DashboardLayout}.tsx`, `frontend/src/app/dashboard/page.tsx`, `frontend/src/types/index.ts`
 - **Changes:** Removed indexed `nexogs.com` vectors from Pinecone and MongoDB `documents` (`3` records deleted) for live presentation re-indexing, and added the admin-only **Change Log** tab (`userRole === "admin"`) with category filtering and search.
+
+### 12. Security Hardening, `HttpOnly` Cookie Auth, Dependency Upgrades & Safe Cleanup (`2026-12-02`)
+- **Files:** `backend/app/core/{security,config}.py`, `backend/app/api/v1/endpoints/{auth,chat,scrape,upload}.py`, `backend/app/db/pinecone.py`, `backend/security/firewall.py`, `backend/main.py`, `backend/seed.py`, `backend/requirements.txt`, `brain/security/secrets.md`, `frontend/src/app/edge-api/[...path]/route.ts`, `frontend/src/context/AuthContext.tsx`, `frontend/src/lib/api.ts`, `frontend/src/app/auth/AuthForm.tsx`, `frontend/src/proxy.ts`, `frontend/next.config.ts`, `frontend/package.json`
+- **Changes:** Enforced admin RBAC on ingestion/document endpoints, required `JWT_SECRET_KEY >= 32` bytes in production, migrated JWT storage to `HttpOnly` cookies, gated demo hints behind `NEXT_PUBLIC_DEMO_MODE=true`, hardened SSRF/TLS (`getaddrinfo` IPv4/IPv6 + `allow_redirects=False` + removed `verify=False`), blocked Pinecone auto-`delete_index`, added rate limits on auth and `/edge-api/*`, restricted CORS and `/edge-api` paths, added `Content-Security-Policy`, upgraded `axios` (`^1.19.1`) and `next` (`16.4.6`) to `0` production vulnerabilities, and removed confirmed unused files/empty folders/deps.

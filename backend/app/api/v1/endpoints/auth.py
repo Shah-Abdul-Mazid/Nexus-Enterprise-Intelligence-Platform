@@ -1,4 +1,6 @@
 from datetime import timedelta
+import hashlib
+import logging
 
 from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -18,7 +20,12 @@ from app.core.security import (
 from app.db.database import get_db
 from app.db.models import User
 
+logger = logging.getLogger("nexus.auth")
 router = APIRouter()
+
+
+def _anonymize_email(email: str) -> str:
+    return hashlib.sha256(email.encode("utf-8")).hexdigest()[:12]
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
@@ -94,12 +101,13 @@ async def login_for_access_token(
     db: Database = Depends(get_db),
 ):
     email = form_data.username.strip().lower()
-    print(f"[AUTH] Login attempt for: {email}")
+    email_ref = _anonymize_email(email)
+    logger.info("[AUTH] Login attempt ref=%s", email_ref)
     
     doc = db["users"].find_one({"email": email})
     
     if not doc:
-        print(f"[AUTH] Login failed: User not found for email '{email}'")
+        logger.warning("[AUTH] Login failed (unknown account) ref=%s", email_ref)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",
@@ -108,14 +116,14 @@ async def login_for_access_token(
         
     password_verified = verify_password(form_data.password, doc["hashed_password"])
     if not password_verified:
-        print(f"[AUTH] Login failed: Password verification failed for email '{email}'")
+        logger.warning("[AUTH] Login failed (bad password) ref=%s", email_ref)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    print(f"[AUTH] Login successful for: {email} ({doc.get('role')})")
+    logger.info("[AUTH] Login successful ref=%s role=%s", email_ref, doc.get("role"))
     user = User(doc)
     access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     access_token = create_access_token(
@@ -139,3 +147,8 @@ async def read_users_me(current_user: User = Depends(get_current_user)):
         "full_name": current_user.full_name,
         "role": current_user.role,
     }
+
+
+@router.post("/logout")
+async def logout_user():
+    return {"status": "logged_out"}

@@ -3,30 +3,51 @@ import type { NextRequest } from "next/server";
 import { Redis } from "@upstash/redis";
 import { Ratelimit } from "@upstash/ratelimit";
 
-// Lazy-initialize Upstash Redis to prevent crashes if env vars are missing
-let ratelimit: Ratelimit | null = null;
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self' https://nexus-enterprise-intelligence-platform.onrender.com",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join("; ");
 
-function getRateLimiter(): Ratelimit | null {
-  if (ratelimit) return ratelimit;
+// Lazy-initialize Upstash Redis to prevent crashes if env vars are missing
+let apiLimiter: Ratelimit | null = null;
+let authLimiter: Ratelimit | null = null;
+
+function getRateLimiters(): { api: Ratelimit; auth: Ratelimit } | null {
+  if (apiLimiter && authLimiter) return { api: apiLimiter, auth: authLimiter };
 
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
 
-  // Only initialize if valid credentials are provided
   if (url && token && !url.includes("<your-") && !token.includes("<your-")) {
     try {
       const redis = new Redis({ url, token });
-      ratelimit = new Ratelimit({
+      apiLimiter = new Ratelimit({
         redis,
-        limiter: Ratelimit.slidingWindow(30, "1 m"), // 30 requests per minute per IP
+        limiter: Ratelimit.slidingWindow(30, "1 m"),
+        prefix: "nexus_rl_api",
         analytics: true,
       });
+      authLimiter = new Ratelimit({
+        redis,
+        limiter: Ratelimit.slidingWindow(10, "1 m"),
+        prefix: "nexus_rl_auth",
+        analytics: true,
+      });
+      return { api: apiLimiter, auth: authLimiter };
     } catch (err) {
       console.warn("[Proxy] Upstash Redis initialization error:", err);
-      ratelimit = null;
+      apiLimiter = null;
+      authLimiter = null;
     }
   }
-  return ratelimit;
+  return null;
 }
 
 export async function proxy(request: NextRequest) {
@@ -37,8 +58,12 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const userAgent = request.headers.get("user-agent") || "";
 
-  // 1. Block Automated Malicious Scanners
-  if (path.startsWith("/api/")) {
+  const isApiOrEdge = path.startsWith("/api/") || path.startsWith("/edge-api/");
+  const isAuthPath =
+    path.startsWith("/api/v1/auth/") || path.startsWith("/edge-api/api/v1/auth/");
+
+  // 1. Block Automated Malicious Scanners on API & Edge Proxy routes
+  if (isApiOrEdge) {
     const maliciousScanners = [
       "sqlmap",
       "nikto",
@@ -46,9 +71,7 @@ export async function proxy(request: NextRequest) {
       "acunetix",
       "havij",
     ];
-    if (
-      maliciousScanners.some((bot) => userAgent.toLowerCase().includes(bot))
-    ) {
+    if (maliciousScanners.some((bot) => userAgent.toLowerCase().includes(bot))) {
       return new NextResponse(
         JSON.stringify({
           error: "Access Denied",
@@ -59,19 +82,18 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // 2. Mandatory Rate Limiting via Upstash Redis
-  const limiter = getRateLimiter();
-  if (limiter && path.startsWith("/api/")) {
+  // 2. Rate Limiting via Upstash Redis (stricter limit on auth routes)
+  const limiters = getRateLimiters();
+  if (limiters && isApiOrEdge) {
     try {
-      const { success, limit, remaining, reset } = await limiter.limit(
-        `rate_${ip}`,
-      );
+      const limiter = isAuthPath ? limiters.auth : limiters.api;
+      const bucket = isAuthPath ? `auth_${ip}` : `rate_${ip}`;
+      const { success, limit, remaining, reset } = await limiter.limit(bucket);
       if (!success) {
         return new NextResponse(
           JSON.stringify({
             error: "Too Many Requests",
-            message:
-              "Rate limit exceeded. Please wait a minute before retrying.",
+            message: "Rate limit exceeded. Please wait a minute before retrying.",
           }),
           {
             status: 429,
@@ -85,13 +107,13 @@ export async function proxy(request: NextRequest) {
         );
       }
     } catch (rateLimitErr) {
-      // Fail-open if Redis encounters connection timeout so app remains operational
       console.warn("[Proxy] Rate limiting check failed:", rateLimitErr);
     }
   }
 
-  // 3. Inject Strict OWASP Security Headers
+  // 3. Inject Strict OWASP Security Headers + CSP
   const response = NextResponse.next();
+  response.headers.set("Content-Security-Policy", CONTENT_SECURITY_POLICY);
   response.headers.set("X-Frame-Options", "DENY");
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
@@ -105,7 +127,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Apply to all application routes excluding static files
   matcher: [
     "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml)$).*)",
   ],

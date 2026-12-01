@@ -28,8 +28,10 @@ class VectorStore:
             if self.index_name in existing_indexes:
                 index_desc = self._pc.describe_index(self.index_name)
                 if index_desc.dimension != self.required_dim:
-                    self._pc.delete_index(self.index_name)
-                    existing_indexes.remove(self.index_name)
+                    raise RuntimeError(
+                        f"Pinecone index '{self.index_name}' dimension ({index_desc.dimension}) "
+                        f"does not match required dimension ({self.required_dim})."
+                    )
             
             if self.index_name not in existing_indexes:
                 self._pc.create_index(
@@ -40,6 +42,8 @@ class VectorStore:
                 )
             self._index = self._pc.Index(self.index_name)
             return self._index
+        except RuntimeError:
+            raise
         except Exception as e:
             logger.warning(f"[Pinecone] Failed to connect to index (non-fatal): {e}")
             return None

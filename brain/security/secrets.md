@@ -16,4 +16,4 @@
 ## 3. Secret Rotation & Lifecycle Requirements
 - **JWT Secret Key:** Rotate every 90 days. Changing `JWT_SECRET_KEY` automatically invalidates previous user tokens.
 - **Internal Firewall Secret:** Rotate periodically using high-entropy 32-byte hex tokens (`openssl rand -hex 32`). Synchronize between Vercel environment variables and Render environment variables.
-- **MongoDB Atlas Database Users:** Use dedicated database users (`ezanshah58_db_user`) with scoped read/write permissions on `nexus_db`. Ensure Atlas Network Access allows Render dynamic outbound IP access (`0.0.0.0/0`).
+- **MongoDB Atlas Database Users:** Use a dedicated least-privilege database user (`<db_user>`) with scoped read/write permissions on `nexus_db`. Ensure Atlas Network Access is restricted to trusted egress IPs where supported.

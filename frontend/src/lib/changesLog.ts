@@ -19,6 +19,38 @@ export interface ChangeLogEntry {
 
 export const CHANGES_LOG: ChangeLogEntry[] = [
   {
+    commit: "pending-push",
+    timestamp: "2026-12-02 00:52:00 +0600",
+    category: "Security & Proxy",
+    title: "Repository cleanup & comprehensive security hardening",
+    summary:
+      "Enforced admin RBAC on upload/scrape/documents, added production 32-byte JWT fail-fast, migrated auth to HttpOnly cookies via /edge-api, hardened SSRF (IPv4/IPv6 + redirect validation, removed verify=False), restricted CORS and /edge-api allowlist, added CSP, prevented Pinecone index auto-deletion, upgraded axios/next to 0 prod vulnerabilities, and removed unused files/dependencies.",
+    files: [
+      "backend/app/core/security.py",
+      "backend/security/firewall.py",
+      "backend/app/api/v1/endpoints/upload.py",
+      "backend/app/api/v1/endpoints/scrape.py",
+      "backend/app/db/pinecone.py",
+      "frontend/src/app/edge-api/[...path]/route.ts",
+      "frontend/src/context/AuthContext.tsx",
+      "frontend/src/proxy.ts",
+    ],
+  },
+  {
+    commit: "4075d10",
+    timestamp: "2026-12-02 00:03:50 +0600",
+    category: "Audit & Fixes",
+    title: "Admin-only Change Log UI & Nexogs index reset",
+    summary:
+      "Removed indexed nexogs.com data from Pinecone and MongoDB for live presentation re-indexing and added the admin-only Change Log tab in the dashboard.",
+    files: [
+      "frontend/src/app/dashboard/components/ChangeLogTab.tsx",
+      "frontend/src/lib/changesLog.ts",
+      "frontend/src/app/dashboard/components/Sidebar.tsx",
+      "frontend/src/app/dashboard/page.tsx",
+    ],
+  },
+  {
     commit: "d5a7a3b",
     timestamp: "2026-12-01 23:51:43 +0600",
     category: "SEO",

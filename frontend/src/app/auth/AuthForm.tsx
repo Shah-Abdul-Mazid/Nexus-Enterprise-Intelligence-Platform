@@ -264,17 +264,25 @@ export default function AuthForm({ mode }: AuthFormProps) {
               </button>
             </form>
 
-            <div className="mt-6 rounded-lg border border-white/10 bg-black/20 p-4 text-xs text-slate-400">
-              <div className="flex items-center justify-between mb-2">
-                <p className="font-medium text-slate-200">Demo accounts</p>
-                <span className="text-[11px] text-emerald-400 flex items-center gap-1.5 font-medium">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  Verified
-                </span>
+            {process.env.NEXT_PUBLIC_DEMO_MODE === "true" && (
+              <div className="mt-6 rounded-lg border border-white/10 bg-black/20 p-4 text-xs text-slate-400">
+                <div className="flex items-center justify-between mb-2">
+                  <p className="font-medium text-slate-200">Demo access enabled</p>
+                  <span className="text-[11px] text-emerald-400 flex items-center gap-1.5 font-medium">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    Demo Mode
+                  </span>
+                </div>
+                {process.env.NEXT_PUBLIC_DEMO_USER_EMAIL && process.env.NEXT_PUBLIC_DEMO_USER_PASSWORD ? (
+                  <p>
+                    Demo User: {process.env.NEXT_PUBLIC_DEMO_USER_EMAIL} /{" "}
+                    {process.env.NEXT_PUBLIC_DEMO_USER_PASSWORD}
+                  </p>
+                ) : (
+                  <p>Sign in with your provisioned demo credentials or register a new account.</p>
+                )}
               </div>
-              <p>Admin: admin@nexus.org / Admin2026</p>
-              <p>User: user@nexus.org / User2026</p>
-            </div>
+            )}
           </div>
         </section>
       </div>

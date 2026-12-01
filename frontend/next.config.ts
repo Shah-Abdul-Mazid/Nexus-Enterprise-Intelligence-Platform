@@ -11,20 +11,19 @@ const nextConfig: NextConfig = {
         },
       }),
   async headers() {
-    return [
+    const staticSecurityHeaders = [
+      { key: "X-Frame-Options", value: "DENY" },
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       {
-        source: "/:path*",
-        headers: [
-          { key: "X-Frame-Options", value: "DENY" },
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "X-XSS-Protection", value: "1; mode=block" },
-          {
-            key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=()",
-          },
-        ],
+        key: "Permissions-Policy",
+        value: "camera=(), microphone=(), geolocation=()",
       },
+    ];
+    // Scope static headers to paths excluded by src/proxy.ts to avoid duplicate headers
+    return [
+      { source: "/_next/static/:path*", headers: staticSecurityHeaders },
+      { source: "/signatures/:path*", headers: staticSecurityHeaders },
     ];
   },
 };

@@ -19,7 +19,7 @@ export default function DashboardPage() {
   const [activeTab, setActiveTab] = useState<ActiveTab>("chat");
 
   const chat = useChat();
-  const docs = useDocs();
+  const docs = useDocs(auth.userRole === "admin");
 
   useEffect(() => {
     if (auth.authHydrated && !auth.isAuthenticated) {

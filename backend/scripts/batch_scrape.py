@@ -25,9 +25,7 @@ def scrape_and_index(url):
     try:
         print(f"[PROCESS] {url}")
         headers = {'User-Agent': 'Mozilla/5.0'}
-        import urllib3
-        urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
-        response = requests.get(url, headers=headers, timeout=20, verify=False)
+        response = requests.get(url, headers=headers, timeout=20, verify=True)
         
         soup = BeautifulSoup(response.content, 'html.parser')
         for script in soup(["script", "style", "nav", "footer", "header"]):

@@ -1,4 +1,7 @@
+import hashlib
+import logging
 import os
+import tempfile
 from datetime import datetime, timezone
 
 import pandas as pd
@@ -11,7 +14,16 @@ from app.db.pinecone import vector_store
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from pymongo.database import Database
 
+logger = logging.getLogger("nexus.upload")
 router = APIRouter()
+
+MAX_UPLOAD_BYTES = 25 * 1024 * 1024  # 25 MB
+CHUNK_READ_SIZE = 1024 * 1024        # 1 MB
+
+
+def _require_admin(current_user: User) -> None:
+    if current_user.role != "admin":
+        raise HTTPException(status_code=403, detail="Admin authorization required.")
 
 
 def table_to_records(file_path: str, filename: str):
@@ -65,7 +77,8 @@ async def upload_document(
     db: Database = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    # Sanitize filename to prevent path traversal
+    _require_admin(current_user)
+
     safe_filename = os.path.basename(file.filename or "upload.bin")
     ext = os.path.splitext(safe_filename)[1].lower()
     allowed_extensions = {".pdf", ".docx", ".doc", ".txt", ".csv", ".xlsx", ".xls"}
@@ -75,11 +88,25 @@ async def upload_document(
         )
 
     os.makedirs(settings.UPLOADS_DIR, exist_ok=True)
-    file_path = os.path.join(settings.UPLOADS_DIR, safe_filename)
+    tmp_path = None
 
     try:
-        with open(file_path, "wb") as f:
-            f.write(await file.read())
+        total_bytes = 0
+        with tempfile.NamedTemporaryFile(
+            delete=False, dir=settings.UPLOADS_DIR, suffix=ext
+        ) as tmp_file:
+            tmp_path = tmp_file.name
+            while True:
+                chunk = await file.read(CHUNK_READ_SIZE)
+                if not chunk:
+                    break
+                total_bytes += len(chunk)
+                if total_bytes > MAX_UPLOAD_BYTES:
+                    raise HTTPException(
+                        status_code=413,
+                        detail="Uploaded file exceeds the 25MB size limit.",
+                    )
+                tmp_file.write(chunk)
 
         filename_lower = safe_filename.lower()
 
@@ -91,10 +118,11 @@ async def upload_document(
         vectors = []
 
         if filename_lower.endswith((".xlsx", ".xls", ".csv")):
-            records = table_to_records(file_path, safe_filename)
+            records = table_to_records(tmp_path, safe_filename)
 
             for i, record in enumerate(records):
                 vec = retriever_agent._get_embeddings(record["text"])
+                record["metadata"]["uploaded_by"] = current_user.id
                 vectors.append(
                     {
                         "id": f"table_{safe_filename}_{i}",
@@ -102,18 +130,14 @@ async def upload_document(
                         "metadata": record["metadata"],
                     }
                 )
-
         else:
             from app.utils.unstructured_loader import advanced_partition_file
 
-            chunks = advanced_partition_file(file_path)
-
-            import hashlib
+            chunks = advanced_partition_file(tmp_path)
+            file_hash = hashlib.md5(safe_filename.encode()).hexdigest()[:10]
 
             for i, chunk in enumerate(chunks):
                 vec = retriever_agent._get_embeddings(chunk)
-                # Generate a safe, short hash for the ID
-                file_hash = hashlib.md5(safe_filename.encode()).hexdigest()[:10]
                 vectors.append(
                     {
                         "id": f"doc_{file_hash}_{i}",
@@ -122,6 +146,7 @@ async def upload_document(
                             "text": chunk,
                             "source": safe_filename,
                             "chunk": i,
+                            "uploaded_by": current_user.id,
                         },
                     }
                 )
@@ -134,9 +159,11 @@ async def upload_document(
             {
                 "$set": {
                     "source": safe_filename,
-                    "type": "table" if filename_lower.endswith((".xlsx", ".xls", ".csv")) else ext.lstrip("."),
+                    "type": "table"
+                    if filename_lower.endswith((".xlsx", ".xls", ".csv"))
+                    else ext.lstrip("."),
                     "chunks": len(vectors),
-                    "uploaded_by": current_user.email,
+                    "uploaded_by": current_user.id,
                     "updated_at": datetime.now(timezone.utc),
                 }
             },
@@ -151,11 +178,12 @@ async def upload_document(
 
     except HTTPException:
         raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception:
+        logger.exception("[Upload] Failed to ingest document")
+        raise HTTPException(status_code=500, detail="Document processing failed.")
     finally:
-        if os.path.exists(file_path):
-            os.remove(file_path)
+        if tmp_path and os.path.exists(tmp_path):
+            os.remove(tmp_path)
 
 
 @router.get("/documents")
@@ -163,6 +191,7 @@ async def list_documents(
     db: Database = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    _require_admin(current_user)
     docs = list(
         db["documents"]
         .find({}, {"_id": 0, "source": 1, "type": 1, "chunks": 1, "updated_at": 1})
@@ -177,6 +206,7 @@ async def delete_document(
     db: Database = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    _require_admin(current_user)
     try:
         vector_store.index.delete(filter={"source": {"$eq": source}})
     except Exception:

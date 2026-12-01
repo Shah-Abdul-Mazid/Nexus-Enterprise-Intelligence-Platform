@@ -4,13 +4,14 @@ import { useState, useMemo, useEffect } from "react";
 import { api } from "@/lib/api";
 import axios from "axios";
 
-export const useDocs = () => {
+export const useDocs = (isAdmin = false) => {
   const [files, setFiles] = useState<string[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const [scrapeUrl, setScrapeUrl] = useState("");
   const [isScraping, setIsScraping] = useState(false);
 
   useEffect(() => {
+    if (!isAdmin) return;
     let active = true;
     api
       .get("/api/v1/documents")
@@ -25,7 +26,7 @@ export const useDocs = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [isAdmin]);
 
   const documentStats = useMemo(() => {
     const pdfs = files.filter((file) =>

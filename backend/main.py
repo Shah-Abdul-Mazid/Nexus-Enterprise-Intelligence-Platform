@@ -24,20 +24,23 @@ async def startup_event():
 
 
 # ─── CORS Configuration ───────────────────────────────────────────────────────
-cors_origins = [
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-]
+_is_production = bool(
+    os.getenv("VERCEL")
+    or os.getenv("RENDER")
+    or os.getenv("ENV", "").strip().lower() == "production"
+)
 
-frontend_url = os.getenv("FRONTEND_URL", "").strip().rstrip("/")
-if frontend_url:
-    # Ensure scheme is present
-    if not frontend_url.startswith("http://") and not frontend_url.startswith(
-        "https://"
-    ):
-        frontend_url = f"https://{frontend_url}"
-    if frontend_url not in cors_origins:
-        cors_origins.append(frontend_url)
+cors_origins: list[str] = ["https://nexus-enterprise-intelligence-platform.vercel.app"]
+if not _is_production:
+    cors_origins.extend(["http://localhost:3000", "http://127.0.0.1:3000"])
+
+for env_key in ("FRONTEND_URL", "VERCEL_PROJECT_PRODUCTION_URL", "VERCEL_URL"):
+    val = os.getenv(env_key, "").strip().rstrip("/")
+    if val:
+        if not val.startswith("http://") and not val.startswith("https://"):
+            val = f"https://{val}"
+        if val not in cors_origins:
+            cors_origins.append(val)
 
 raw_allowed = os.getenv("ALLOWED_ORIGINS", "")
 if raw_allowed:
@@ -52,7 +55,6 @@ if raw_allowed:
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins,
-    allow_origin_regex=r"^https://.*\.vercel\.app$",
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
     allow_headers=[
@@ -86,11 +88,7 @@ app.include_router(admin.router, prefix="/api/v1", tags=["Admin"])
 @app.get("/")
 @app.get("/health")
 async def root():
-    return {
-        "status": "online",
-        "project": settings.PROJECT_NAME,
-        "firewall_active": bool(INTERNAL_SECRET),
-    }
+    return {"status": "online"}
 
 
 # ─── Entry Point ───────────────────────────────────────────────────────────────

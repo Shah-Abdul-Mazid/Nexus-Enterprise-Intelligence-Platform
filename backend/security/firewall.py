@@ -27,9 +27,36 @@ class BackendFirewallMiddleware(BaseHTTPMiddleware):
         if request.method == "OPTIONS":
             return await call_next(request)
 
-        # 2. Allow open health checks, documentation, browser defaults, and
-        # public Auth routes. Authentication endpoints (/api/v1/auth/*)
-        # must be reachable by users logging in or registering.
+        # 2. Enforce per-IP sliding-window rate limits (including /api/v1/auth/*)
+        # Skip rate limiting only for lightweight liveness checks.
+        client_host = (
+            request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+            or (request.client.host if request.client else "")
+        )
+        is_localhost = client_host in ("127.0.0.1", "localhost", "::1", "testclient")
+        is_auth_route = request.url.path.startswith("/api/v1/auth")
+        is_health_route = request.url.path in ("/", "/health", "/healthz", "/favicon.ico")
+
+        if not is_localhost and client_host and not is_health_route:
+            now = time.time()
+            bucket_key = f"{client_host}:{'auth' if is_auth_route else 'api'}"
+            limit = 15 if is_auth_route else self.rate_limit_per_minute
+            history = [t for t in self._ip_history.get(bucket_key, []) if now - t < 60]
+            if len(history) >= limit:
+                logger.warning("[Firewall] Rate limit exceeded for IP %s on %s", client_host, request.url.path)
+                return JSONResponse(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    content={
+                        "error": "Too Many Requests",
+                        "detail": f"Rate limit of {limit} requests/minute exceeded. Please retry shortly.",
+                    },
+                    headers={"Retry-After": "60"},
+                )
+            history.append(now)
+            self._ip_history[bucket_key] = history
+
+        # 3. Allow open health checks, documentation, browser defaults, and
+        # public Auth routes to bypass internal secret enforcement.
         open_endpoints = [
             "/",
             "/health",
@@ -41,34 +68,9 @@ class BackendFirewallMiddleware(BaseHTTPMiddleware):
             "/redoc",
             "/favicon.ico",
         ]
-        is_open_path = (
-            request.url.path in open_endpoints
-            or request.url.path.startswith("/api/v1/auth")
-        )
+        is_open_path = request.url.path in open_endpoints or is_auth_route
         if is_open_path:
             return await call_next(request)
-
-        # 3. Rate limiting enforcement per IP (sliding 60s window)
-        client_host = (
-            request.headers.get("x-forwarded-for", "").split(",")[0].strip()
-            or (request.client.host if request.client else "")
-        )
-        is_localhost = client_host in ("127.0.0.1", "localhost", "::1", "testclient")
-        if not is_localhost and client_host:
-            now = time.time()
-            history = [t for t in self._ip_history.get(client_host, []) if now - t < 60]
-            if len(history) >= self.rate_limit_per_minute:
-                logger.warning("[Firewall] Rate limit exceeded for IP %s", client_host)
-                return JSONResponse(
-                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                    content={
-                        "error": "Too Many Requests",
-                        "detail": f"Rate limit of {self.rate_limit_per_minute} requests/minute exceeded. Please retry shortly.",
-                    },
-                    headers={"Retry-After": "60"},
-                )
-            history.append(now)
-            self._ip_history[client_host] = history
 
         # 4. Validate Internal Secret header on protected routes
         # (Chat, Upload, Scrape, Admin)
@@ -95,7 +97,7 @@ class BackendFirewallMiddleware(BaseHTTPMiddleware):
         content_length = request.headers.get("content-length")
         if content_length and int(content_length) > self.max_payload_bytes:
             return JSONResponse(
-                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
                 content={
                     "error": "Payload Too Large",
                     "detail": (
